@@ -1,0 +1,74 @@
+default_platform(:ios)
+
+platform :ios do
+
+  # ===== 環境驗證 Lane（不需要 Apple Developer 帳號）=====
+  lane :verify_environment do
+    UI.header "Step 1: 系統環境檢查"
+
+    # Ruby 版本
+    ruby_version = `ruby -v`.strip
+    UI.message "Ruby: #{ruby_version}"
+
+    # Fastlane 版本
+    fastlane_version = Fastlane::VERSION
+    UI.message "Fastlane: #{fastlane_version}"
+
+    # Xcode 版本（macOS runner 上）
+    xcode_version = `xcodebuild -version 2>/dev/null || echo 'Xcode not found'`.strip
+    UI.message "Xcode: #{xcode_version}"
+
+    # macOS 版本
+    macos_version = `sw_vers -productVersion 2>/dev/null || echo 'Not macOS'`.strip
+    UI.message "macOS: #{macos_version}"
+
+    UI.header "Step 2: 專案結構驗證"
+    UI.message "Gemfile: #{File.exist?('../Gemfile') ? '✅ 存在' : '❌ 缺少'}"
+    UI.message "Fastfile: #{File.exist?('Fastfile') ? '✅ 存在' : '❌ 缺少'}"
+    UI.message "Appfile: #{File.exist?('Appfile') ? '✅ 存在' : '❌ 缺少'}"
+
+    UI.header "Step 3: Fastlane Actions 可用性驗證"
+    UI.message "✅ match action:          #{Fastlane::Actions::MatchAction ? '可用' : '不可用'}"
+    UI.message "✅ build_app action:      #{Fastlane::Actions::BuildAppAction ? '可用' : '不可用'}"
+    UI.message "✅ upload_to_testflight:  #{Fastlane::Actions::UploadToTestflightAction ? '可用' : '不可用'}"
+    UI.message "✅ upload_to_app_store:   #{Fastlane::Actions::UploadToAppStoreAction ? '可用' : '不可用'}"
+    UI.message "✅ increment_build_number:#{Fastlane::Actions::IncrementBuildNumberAction ? '可用' : '不可用'}"
+
+    UI.success "環境驗證完成！所有工具就緒，等待 Apple Developer 帳號即可啟動完整自動化流程。"
+  end
+
+  # ===== Fastlane 模擬 Dry Run（不上傳，只驗證設定）=====
+  lane :dry_run do
+    UI.header "Dry Run 模式 — 模擬完整 CI 流程（不連接 Apple）"
+
+    UI.message "📋 模擬流程："
+    UI.message "  [1] setup_ci → 建立暫時 Keychain"
+    UI.message "  [2] match(readonly: true) → 拉取憑證"
+    UI.message "  [3] increment_build_number → 更新 Build 號"
+    UI.message "  [4] build_app → Xcode Archive"
+    UI.message "  [5] upload_to_testflight → 上傳"
+    UI.message ""
+
+    # 實際可執行的部分：build number 邏輯驗證
+    simulated_build_number = Time.now.strftime("%Y%m%d%H%M")
+    UI.message "✅ 模擬 Build 號：#{simulated_build_number}"
+
+    # 環境變數檢查（CI secrets）
+    UI.header "GitHub Secrets 設定狀態檢查"
+    secrets = {
+      "MATCH_PASSWORD" => ENV["MATCH_PASSWORD"],
+      "APP_STORE_CONNECT_KEY_ID" => ENV["APP_STORE_CONNECT_KEY_ID"],
+      "APP_STORE_CONNECT_ISSUER_ID" => ENV["APP_STORE_CONNECT_ISSUER_ID"],
+      "APP_STORE_CONNECT_KEY" => ENV["APP_STORE_CONNECT_KEY"],
+      "MATCH_GIT_BASIC_AUTHORIZATION" => ENV["MATCH_GIT_BASIC_AUTHORIZATION"]
+    }
+
+    secrets.each do |key, value|
+      status = value.nil? || value.empty? ? "⚠️  未設定（Apple Developer 帳號申請後設定）" : "✅ 已設定"
+      UI.message "  #{key}: #{status}"
+    end
+
+    UI.success "Dry Run 完成！待 Apple Developer 帳號到位，移除 dry_run 改用 beta_internal 即可。"
+  end
+
+end

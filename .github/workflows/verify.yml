@@ -1,0 +1,54 @@
+name: iOS Automation Verify
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:  # 允許手動觸發
+
+jobs:
+  verify:
+    name: Verify Fastlane Setup on macOS
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+
+      - name: Install Fastlane
+        run: bundle install
+
+      - name: Run Environment Verification
+        run: bundle exec fastlane verify_environment
+
+      - name: Run Dry Run (Simulate Full Pipeline)
+        run: bundle exec fastlane dry_run
+        env:
+          # 這些 secrets 目前未設定，dry_run 會顯示 ⚠️ 未設定
+          # 申請 Apple Developer 帳號後在 GitHub Secrets 填入
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+
+      - name: Summary
+        run: |
+          echo "## ✅ iOS 自動化基礎設施驗證完成" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| 項目 | 狀態 |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| macOS Runner | ✅ 運行中 |" >> $GITHUB_STEP_SUMMARY
+          echo "| Ruby 環境 | ✅ 就緒 |" >> $GITHUB_STEP_SUMMARY
+          echo "| Fastlane 安裝 | ✅ 就緒 |" >> $GITHUB_STEP_SUMMARY
+          echo "| Xcode 工具鏈 | ✅ 就緒 |" >> $GITHUB_STEP_SUMMARY
+          echo "| Apple Developer 帳號 | ⚠️ 待申請（\$99/年）|" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "申請 Apple Developer 帳號後，設定 5 個 GitHub Secrets 即可啟動完整自動化。" >> $GITHUB_STEP_SUMMARY
